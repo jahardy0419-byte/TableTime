@@ -47,8 +47,13 @@ h2{font-family:var(--mono);text-transform:uppercase;letter-spacing:.1em;font-siz
 button.on{box-shadow:0 0 14px rgba(34,211,238,.35)}
 .pill{border-radius:6px;font-family:var(--mono)}
 button:focus-visible,input:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.top1{border-color:var(--brand)}
+.pie{width:200px;height:200px;border-radius:50%;margin:6px auto 16px;display:grid;place-items:center}
+.hole{width:128px;height:128px;border-radius:50%;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center}.hole b{font:700 2rem var(--mono)}
+.rank{display:grid;grid-template-columns:32px 12px 1fr auto 52px;gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.rank i{width:12px;height:12px;border-radius:3px}.rank strong{text-align:right;font-family:var(--mono)}
 </style></head><body>
-<header><div><h1>Table Assist</h1><div class="seg"><button id="asServer">Server</button><button id="asManager">Manager</button></div></div></header>
+<header><div><h1>Table Assist</h1><div class="seg"><button id="asServer">Server</button><button id="asHost">Host</button><button id="asManager">Manager</button></div></div></header>
 <main><p id="banner" role="status" hidden></p><div id="view"></div></main>
 <script src="config.js"></script>
 <script>
@@ -80,13 +85,42 @@ async function sendShout(){const item={name:pick.name.trim(),why:pick.why};if(!i
   else localStorage.setItem("shoutouts",JSON.stringify([{...item,created_at:new Date().toISOString()},...localShouts()]));
   pick={name:"",why:""};note="Shoutout sent to "+item.name+".";loadReport()}
  catch{note="Not sent. Check the connection and that setup-shoutouts.sql was run.";draw()}}
+const COLORS={"Food issue":"#22d3ee","Long wait":"#a78bfa","Unhappy guest":"#f472b6","Manager requested":"#cbd5e1"};
+function issueChart(v,list){v.append(el("h2","Common issues"));
+ if(!list.length){v.append(el("p","No issues for this period.","soft"));return}
+ const data=REASONS.map(name=>({name,n:list.filter(r=>r.reason===name).length})).sort((a,b)=>b.n-a.n);
+ data.forEach(d=>{d.exact=d.n*100/list.length;d.pct=Math.floor(d.exact)});
+ let spare=100-data.reduce((t,d)=>t+d.pct,0);[...data].sort((a,b)=>(b.exact-b.pct)-(a.exact-a.pct)).forEach(d=>{if(spare-->0)d.pct++});
+ const tops=data.filter(d=>d.n===data[0].n),head=el("div",null,"card top1");
+ head.append(el("div",tops.length>1?"Tied for most common":"Most common","soft"),el("div",tops.map(d=>d.name).join(" and "),"big"),el("div",data[0].n+" of "+list.length+(list.length===1?" issue":" issues")+(tops.length>1?" each":""),"soft"));
+ const card=el("div",null,"card"),pie=el("div",null,"pie");let at=0;
+ pie.style.background="conic-gradient("+data.filter(d=>d.n).map(d=>COLORS[d.name]+" "+at+"% "+(at+=d.exact)+"%").join(",")+")";
+ pie.setAttribute("role","img");pie.setAttribute("aria-label",data.map(d=>d.name+" "+d.pct+"%").join(", "));
+ const hole=el("div",null,"hole");hole.append(el("b",String(list.length)),el("span",list.length===1?"issue":"issues","soft"));pie.append(hole);card.append(pie);
+ let rank=0;data.forEach((d,i)=>{if(!i||d.n<data[i-1].n)rank=i+1;const line=el("div",null,"rank"),dot=el("i");dot.style.background=COLORS[d.name];
+  line.append(el("span",d.n?"#"+rank:"–","soft"),dot,el("span",d.name),el("span",String(d.n),"soft"),el("strong",d.pct+"%"));card.append(line)});
+ v.append(head,card,el("p","Leaves out requests marked Not needed.","soft"))}
+const PRAISE=["Friendly and welcoming","Very attentive","Great recommendations","Great hospitality"];
+let hostNames=[];
+async function loadNames(){try{const all=live?await api("shoutouts?select=name&order=created_at.desc&limit=200&created_at=gte."+since(30)):localShouts();hostNames=[...new Set(all.map(x=>x.name))].slice(0,12);if(role==="host"&&document.activeElement.id!=="staff")draw()}catch{}}
+async function sendPraise(){const item={name:pick.name.trim(),why:pick.why,source:"guest"};if(!item.name||!item.why){note="Add the server's first name and tap what the guest said.";draw();return}
+ note="Sending…";draw();try{
+  if(live)await api("shoutouts",{method:"POST",body:JSON.stringify(item)});
+  else localStorage.setItem("shoutouts",JSON.stringify([{...item,created_at:new Date().toISOString()},...localShouts()]));
+  pick={name:"",why:""};note="Saved. The manager can see the compliment for "+item.name+".";await loadNames()}
+ catch{note="Not saved. Check the connection and that the host setup SQL was run."}
+ if(role==="host")draw()}
+function hostView(v){v.append(el("h2","Which server?"));
+ const names=el("div",null,"row");hostNames.forEach(n=>names.append(btn(n,()=>pick.name=n,pick.name===n)));names.style.marginBottom="10px";v.append(names);
+ const input=el("input");input.id="staff";input.placeholder="Or type a first name";input.maxLength=30;input.value=pick.name;input.oninput=()=>pick.name=input.value;v.append(input,el("h2","What did the guest say?"));
+ const why=el("div",null,"stack");PRAISE.forEach(w=>why.append(btn(w,()=>pick.why=w,pick.why===w)));
+ const send=el("button","Save compliment","on");send.onclick=sendPraise;send.disabled=note==="Sending…";send.style.cssText="margin-top:16px;width:100%";v.append(why,send);if(note)v.append(el("p",note))}
 function reportView(v){const seg=el("div",null,"seg");[[1,"Today"],[7,"7 days"],[30,"30 days"]].forEach(([d,l])=>{const b=el("button",l,days===d?"on":"");b.onclick=()=>{days=d;loadReport()};seg.append(b)});v.append(seg);
  if(report===null){v.append(el("p","Loading…","soft"));return}
  if(report===false){v.append(el("p","Could not load the report. Check the connection and try again."));return}
  const count=f=>report.filter(f).length,stats=el("div",null,"stats");
  [["Resolved",count(r=>r.status==="done"||r.why==="handled")],["Unresolved",count(r=>r.status==="open"||r.status==="owned")],["Not needed",count(r=>r.why==="not needed")],["Total requests",report.length]].forEach(([l,n])=>{const c=el("div",null,"card");c.append(el("span",l,"soft"),el("b",String(n)));stats.append(c)});
- v.append(stats,el("h2","What guests needed"));const c=el("div",null,"card");
- REASONS.forEach(x=>{const line=el("div",null,"top");line.append(el("span",x),el("strong",String(count(r=>r.reason===x))));c.append(line)});v.append(c,el("h2","Still unresolved"));
+ v.append(stats);issueChart(v,report.filter(r=>r.why!=="not needed"));v.append(el("h2","Still unresolved"));
  const open=report.filter(r=>r.status==="open"||r.status==="owned");
  open.forEach(r=>v.append(el("div","Table "+r.table_no+": "+r.reason+" · "+new Date(r.created_at).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}),"card")));
  if(!open.length)v.append(el("p","Nothing unresolved for this period.","soft"))}
@@ -96,7 +130,7 @@ function shoutView(v){v.append(el("h2","Who did great?"));const input=el("input"
  v.append(why,send);if(note)v.append(el("p",note));v.append(el("h2",days===1?"Shoutouts today":"Shoutouts, last "+days+" days"));
  if(shouts===false)v.append(el("p","Shoutouts are not set up or not reachable.","soft"));
  else if(!shouts||!shouts.length)v.append(el("p",shouts?"No shoutouts yet.":"Loading…","soft"));
- else shouts.forEach(x=>{const c=el("div",null,"card");c.append(el("div",x.name,"big"),el("div",x.why,"soft"));v.append(c)})}
+ else shouts.forEach(x=>{const c=el("div",null,"card");c.append(el("div",x.name,"big"),el("div",x.why+(x.source==="guest"?" · Guest compliment via host":""),"soft"));v.append(c)})}
 async function save(id,change){change.updated_at=new Date().toISOString();try{
  if(live)await api(id?"requests?id=eq."+id:"requests",{method:id?"PATCH":"POST",body:JSON.stringify(change)});
  else{const all=local();if(id)Object.assign(all.find(r=>r.id===id),change);else all.push({id:String(Date.now()),status:"open",why:"",created_at:change.updated_at,...change});keep(all)}
@@ -116,9 +150,10 @@ function card(r){const c=el("div",null,"card"),row=el("div",null,"row"),top=el("
   if(r.status!=="done")[["Already handled","handled"],["Not needed","not needed"]].forEach(([l,why])=>row.append(btn(l,()=>{prior[r.id]=r.status;save(r.id,{status:"cancelled",why})})))}
  c.append(row);return c}
 function grid(title,cls,fn,mark){const box=el("div"),row=el("div",null,"grid");box.append(el("h2",title));for(let n=1;n<=C.tables;n++){const x=btn(n+(mark&&timers[n]?" ✓":""),()=>fn(n),mark&&timers[n]);x.setAttribute("aria-label","Table "+n+", "+title);row.append(x)}box.append(row);return box}
-function draw(){const v=$("view");v.replaceChildren();$("asServer").className=role==="server"?"on":"";$("asManager").className=role==="manager"?"on":"";
+function draw(){const v=$("view");v.replaceChildren();$("asServer").className=role==="server"?"on":"";$("asManager").className=role==="manager"?"on":"";$("asHost").className=role==="host"?"on":"";
  const sorted=[...rows].sort((a,b)=>b.level-a.level||Date.parse(a.created_at)-Date.parse(b.created_at));
- if(!role){v.append(el("p","Choose who is using this phone."));return}
+ if(!role){v.append(el("p","Choose who is using this device."));return}
+ if(role==="host")return hostView(v);
  if(role==="server"){
   if(draft){const row=el("div",null,"stack");v.append(el("h2","Table "+draft.n+(draft.reason?": how soon?":": what is it?")));
    if(!draft.reason)REASONS.forEach(x=>row.append(btn(x,()=>draft.reason=x)));
@@ -130,7 +165,8 @@ function draw(){const v=$("view");v.replaceChildren();$("asServer").className=ro
  else{const seg=el("div",null,"seg");[["live","Live"],["reports","Reports"],["shouts","Shoutouts"]].forEach(([k,l])=>{const b=el("button",l,tab===k?"on":"");b.onclick=()=>{tab=k;note="";k==="live"?draw():loadReport()};seg.append(b)});v.append(seg);
   if(tab==="reports")return reportView(v);if(tab==="shouts")return shoutView(v);v.append(el("h2","Open requests"))}
  sorted.forEach(r=>v.append(card(r)));if(!sorted.length)v.append(el("p","No open requests.","soft"))}
-$("asServer").onclick=()=>{role="server";draw()};$("asManager").onclick=()=>{role="manager";draft=null;draw()};
+const choose=r=>{if(r!==role){pick={name:"",why:""};note=""}role=r;draft=null;if(r==="manager"&&tab!=="live")loadReport();else draw();if(r==="host")loadNames()};
+$("asServer").onclick=()=>choose("server");$("asHost").onclick=()=>choose("host");$("asManager").onclick=()=>choose("manager");
 let due="";setInterval(()=>{const d=Object.keys(timers).filter(n=>Date.now()>=timers[n]).join();if(d!==due){due=d;if(role==="server")draw()}},1000);
 setInterval(load,2000);load();
 </script></body></html>
