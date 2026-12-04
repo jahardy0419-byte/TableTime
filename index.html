@@ -3,25 +3,53 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0d14">
 <meta name="apple-mobile-web-app-title" content="Table Assist">
 <link rel="manifest" href="manifest.json">
 <title>Table Assist</title>
 <style>
-body{margin:0;background:#eef2f0;color:#17251f;font:17px/1.4 system-ui,sans-serif}
-main{max-width:560px;margin:auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
-h1{font-size:1.4rem}h2{font-size:1.1rem;margin-top:24px}
+:root{--bg:#0a0d14;--card:#121826;--ink:#e6edf7;--soft:#8b98b0;--line:#26304a;--brand:#22d3ee;--on:#04141a;--l1:#6ea8ff;--l2:#ffb547;--l3:#ff5d73;--mono:ui-monospace,"SF Mono",Menlo,monospace;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+header{background:var(--brand);color:var(--on);padding:calc(14px + env(safe-area-inset-top)) 16px 14px}
+header div{max-width:720px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:1.3rem;margin:0}
+main{max-width:720px;margin:auto;padding:14px 16px calc(32px + env(safe-area-inset-bottom))}
+h2{font-size:.95rem;color:var(--soft);margin:22px 0 10px}
+button,input{font:inherit}
+button{min-height:48px;padding:8px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font-weight:600;touch-action:manipulation;cursor:pointer}
+button:active{transform:scale(.97)}
+button.on{background:var(--brand);border-color:var(--brand);color:var(--on)}
+button:disabled{opacity:.5}
 .row{display:flex;flex-wrap:wrap;gap:8px}
-button{font:inherit;min-height:52px;min-width:76px;padding:8px 14px;border:1px solid #b8c8c0;border-radius:10px;background:#fff;color:#17251f;touch-action:manipulation}
-button.on{background:#0f6b52;border-color:#0f6b52;color:#fff}
-.card{background:#fff;border:1px solid #cfdad5;border-radius:12px;padding:12px;margin-bottom:10px}
-.card p{margin:0 0 8px}
-#banner{background:#f7e4ee;color:#8a2f5c;padding:10px;border-radius:8px}
-</style></head><body><main>
-<h1>Table Assist</h1>
-<p id="banner" role="status" hidden></p>
-<div class="row"><button id="asServer">Server</button><button id="asManager">Manager</button></div>
-<div id="view"></div>
-</main>
+.seg{display:flex;gap:4px;background:var(--line);padding:4px;border-radius:16px;margin-bottom:6px}
+.seg button{flex:1;border:0;background:transparent;min-height:42px;padding:6px}
+.seg button.on{background:var(--card);color:var(--ink)}
+header .seg{margin:0;background:rgba(0,0,0,.2)}header .seg button{color:var(--on);min-width:96px}header .seg button.on{color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.grid button{min-height:72px;font-size:1.5rem;padding:4px}
+.stack{display:grid;gap:10px}.stack button{min-height:62px;text-align:left}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.card p{margin:0 0 10px}.top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.big{font-size:1.25rem;font-weight:700}.soft{color:var(--soft);font-size:.9rem}
+.pill{font-size:.8rem;font-weight:700;border:2px solid currentColor;border-radius:99px;padding:2px 10px;white-space:nowrap}
+.l1{color:var(--l1)}.l2{color:var(--l2)}.l3{color:var(--l3)}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.stats .card{margin:0}.stats b{display:block;font-size:2rem}
+input{width:100%;min-height:52px;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:10px}
+#banner{background:var(--card);border:2px solid var(--l3);padding:10px 14px;border-radius:14px}
+header{background:rgba(10,13,20,.96);color:var(--ink);border-bottom:1px solid var(--line)}
+h1{font-family:var(--mono);letter-spacing:.04em}h1::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--brand);box-shadow:0 0 10px var(--brand);margin-right:9px}
+header .seg{background:var(--card);border:1px solid var(--line)}header .seg button{color:var(--soft)}header .seg button.on,.seg button.on{background:var(--brand);color:var(--on)}
+.seg{background:var(--card);border:1px solid var(--line);border-radius:12px}.seg button{border-radius:9px;color:var(--soft)}
+button,input,.card,#banner{border-radius:10px}
+h2{font-family:var(--mono);text-transform:uppercase;letter-spacing:.1em;font-size:.8rem}
+.grid button,.stats b,.big{font-family:var(--mono)}
+button.on{box-shadow:0 0 14px rgba(34,211,238,.35)}
+.pill{border-radius:6px;font-family:var(--mono)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+</style></head><body>
+<header><div><h1>Table Assist</h1><div class="seg"><button id="asServer">Server</button><button id="asManager">Manager</button></div></div></header>
+<main><p id="banner" role="status" hidden></p><div id="view"></div></main>
 <script src="config.js"></script>
 <script>
 const C=window.CONFIG,live=!!(C.url&&C.key),REASONS=["Food issue","Long wait","Unhappy guest","Manager requested"],LEVELS={1:"When you can",2:"Soon",3:"Now"};
@@ -36,15 +64,49 @@ const keep=x=>{try{localStorage.setItem("requests",JSON.stringify(x))}catch{}};
 async function load(){try{
  if(live){const since=new Date(Date.now()-30000).toISOString();rows=await api("requests?select=*&or=(status.in.(open,owned),updated_at.gt."+since+")")}
  else rows=local().filter(r=>r.status==="open"||r.status==="owned"||Date.now()-Date.parse(r.updated_at)<30000);
- online=true}catch{online=false}banner();draw()}
+ online=true}catch{online=false}banner();
+ const sig=JSON.stringify([rows,online,Math.floor(Date.now()/60000)]);if(sig!==seen){seen=sig;if(role&&(role==="server"||tab==="live"))draw()}}
+let seen="",tab="live",days=1,report=null,shouts=null,pick={name:"",why:""},note="";
+const WHY=["Great teamwork","Above and beyond","Calm under pressure","Great hospitality"];
+const since=d=>{const x=new Date();x.setHours(0,0,0,0);x.setDate(x.getDate()-(d-1));return x.toISOString()};
+const localShouts=()=>{try{return JSON.parse(localStorage.getItem("shoutouts"))||[]}catch{return []}};
+async function loadReport(){const d=days,from=since(d);report=null;shouts=null;draw();let r=null,h=null;
+ try{r=live?await api("requests?select=*&order=created_at.desc&limit=1000&created_at=gte."+from):local().filter(x=>x.created_at>=from)}catch{r=false}
+ try{h=live?await api("shoutouts?select=*&order=created_at.desc&limit=500&created_at=gte."+from):localShouts().filter(x=>x.created_at>=from)}catch{h=false}
+ if(d!==days)return;report=r;shouts=h;draw()}
+async function sendShout(){const item={name:pick.name.trim(),why:pick.why};if(!item.name||!item.why){note="Add a first name and pick a reason.";draw();return}
+ note="Sending…";draw();try{
+  if(live)await api("shoutouts",{method:"POST",body:JSON.stringify(item)});
+  else localStorage.setItem("shoutouts",JSON.stringify([{...item,created_at:new Date().toISOString()},...localShouts()]));
+  pick={name:"",why:""};note="Shoutout sent to "+item.name+".";loadReport()}
+ catch{note="Not sent. Check the connection and that setup-shoutouts.sql was run.";draw()}}
+function reportView(v){const seg=el("div",null,"seg");[[1,"Today"],[7,"7 days"],[30,"30 days"]].forEach(([d,l])=>{const b=el("button",l,days===d?"on":"");b.onclick=()=>{days=d;loadReport()};seg.append(b)});v.append(seg);
+ if(report===null){v.append(el("p","Loading…","soft"));return}
+ if(report===false){v.append(el("p","Could not load the report. Check the connection and try again."));return}
+ const count=f=>report.filter(f).length,stats=el("div",null,"stats");
+ [["Resolved",count(r=>r.status==="done"||r.why==="handled")],["Unresolved",count(r=>r.status==="open"||r.status==="owned")],["Not needed",count(r=>r.why==="not needed")],["Total requests",report.length]].forEach(([l,n])=>{const c=el("div",null,"card");c.append(el("span",l,"soft"),el("b",String(n)));stats.append(c)});
+ v.append(stats,el("h2","What guests needed"));const c=el("div",null,"card");
+ REASONS.forEach(x=>{const line=el("div",null,"top");line.append(el("span",x),el("strong",String(count(r=>r.reason===x))));c.append(line)});v.append(c,el("h2","Still unresolved"));
+ const open=report.filter(r=>r.status==="open"||r.status==="owned");
+ open.forEach(r=>v.append(el("div","Table "+r.table_no+": "+r.reason+" · "+new Date(r.created_at).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}),"card")));
+ if(!open.length)v.append(el("p","Nothing unresolved for this period.","soft"))}
+function shoutView(v){v.append(el("h2","Who did great?"));const input=el("input");input.id="staff";input.placeholder="First name";input.maxLength=30;input.value=pick.name;input.oninput=()=>pick.name=input.value;v.append(input);
+ const names=el("div",null,"row");[...new Set((shouts||[]).map(x=>x.name))].slice(0,8).forEach(n=>names.append(btn(n,()=>pick.name=n,pick.name===n)));v.append(names,el("h2","What for?"));
+ const why=el("div",null,"row");WHY.forEach(w=>why.append(btn(w,()=>pick.why=w,pick.why===w)));const send=el("button","Send shoutout","on");send.onclick=sendShout;send.style.marginTop="14px";send.disabled=note==="Sending…";
+ v.append(why,send);if(note)v.append(el("p",note));v.append(el("h2",days===1?"Shoutouts today":"Shoutouts, last "+days+" days"));
+ if(shouts===false)v.append(el("p","Shoutouts are not set up or not reachable.","soft"));
+ else if(!shouts||!shouts.length)v.append(el("p",shouts?"No shoutouts yet.":"Loading…","soft"));
+ else shouts.forEach(x=>{const c=el("div",null,"card");c.append(el("div",x.name,"big"),el("div",x.why,"soft"));v.append(c)})}
 async function save(id,change){change.updated_at=new Date().toISOString();try{
  if(live)await api(id?"requests?id=eq."+id:"requests",{method:id?"PATCH":"POST",body:JSON.stringify(change)});
  else{const all=local();if(id)Object.assign(all.find(r=>r.id===id),change);else all.push({id:String(Date.now()),status:"open",why:"",created_at:change.updated_at,...change});keep(all)}
  await load()}catch{online=false;banner();draw()}}
 function twice(k){const now=Date.now(),yes=last.k===k&&now-last.at<500;last={k:yes?"":k,at:now};return yes}
 const status=r=>({open:"Waiting for a manager",owned:"Manager on it",done:"Resolved",cancelled:"No visit needed ("+r.why+")"})[r.status];
-function card(r){const c=el("div",null,"card"),row=el("div",null,"row");
- c.append(el("p",r.level+" · "+LEVELS[r.level]+" · Table "+r.table_no+": "+r.reason),el("p",status(r)));
+function card(r){const c=el("div",null,"card"),row=el("div",null,"row"),top=el("div",null,"top");
+ top.append(el("span","Table "+r.table_no,"big"),el("span",r.level+" · "+LEVELS[r.level],"pill l"+r.level));
+ const mins=Math.max(0,Math.floor((Date.now()-Date.parse(r.created_at))/60000));
+ c.append(top,el("p",r.reason),el("p",status(r)+(r.status==="open"||r.status==="owned"?" · "+(mins?mins+" min":"just now"):""),"soft"));
  if(r.status==="cancelled")row.append(btn("Cancelled ✕ (double tap to undo)",()=>{if(twice("c"+r.id))save(r.id,{status:prior[r.id]||"open",why:""})}));
  else{
   if(role==="manager")row.append(btn(r.status==="open"?"On it":r.status==="owned"?"Done":"Resolved ✓ (double tap to undo)",()=>{
@@ -53,21 +115,22 @@ function card(r){const c=el("div",null,"card"),row=el("div",null,"row");
    r.status=order[to];save(r.id,{status:r.status})},true));
   if(r.status!=="done")[["Already handled","handled"],["Not needed","not needed"]].forEach(([l,why])=>row.append(btn(l,()=>{prior[r.id]=r.status;save(r.id,{status:"cancelled",why})})))}
  c.append(row);return c}
-function grid(title,cls,fn,mark){const box=el("div"),row=el("div",null,"row");box.append(el("h2",title));for(let n=1;n<=C.tables;n++)row.append(btn("Table "+n+(mark&&timers[n]?" ✓":""),()=>fn(n),mark&&timers[n]));box.append(row);return box}
+function grid(title,cls,fn,mark){const box=el("div"),row=el("div",null,"grid");box.append(el("h2",title));for(let n=1;n<=C.tables;n++){const x=btn(n+(mark&&timers[n]?" ✓":""),()=>fn(n),mark&&timers[n]);x.setAttribute("aria-label","Table "+n+", "+title);row.append(x)}box.append(row);return box}
 function draw(){const v=$("view");v.replaceChildren();$("asServer").className=role==="server"?"on":"";$("asManager").className=role==="manager"?"on":"";
  const sorted=[...rows].sort((a,b)=>b.level-a.level||Date.parse(a.created_at)-Date.parse(b.created_at));
  if(!role){v.append(el("p","Choose who is using this phone."));return}
  if(role==="server"){
-  if(draft){const row=el("div",null,"row");v.append(el("h2","Table "+draft.n+(draft.reason?": how soon?":": what is it?")));
+  if(draft){const row=el("div",null,"stack");v.append(el("h2","Table "+draft.n+(draft.reason?": how soon?":": what is it?")));
    if(!draft.reason)REASONS.forEach(x=>row.append(btn(x,()=>draft.reason=x)));
    else Object.entries(LEVELS).forEach(([k,l])=>row.append(btn(k+" · "+l,()=>{save(null,{table_no:draft.n,reason:draft.reason,level:+k});draft=null})));
    row.append(btn("Back",()=>draft=null));v.append(row);return}
   Object.entries(timers).filter(([,due])=>Date.now()>=due).forEach(([n])=>{const c=el("div",null,"card"),row=el("div",null,"row");c.append(el("p","Check back on table "+n));
    row.append(btn("All good",()=>delete timers[n],true),btn("Needs a hand",()=>{delete timers[n];draft={n:+n}}));c.append(row);v.append(c)});
   v.append(grid("Food just landed",true,n=>{if(twice("f"+n))delete timers[n];else timers[n]=Date.now()+C.checkBackSeconds*1000},true),grid("Need a manager now?",false,n=>draft={n}),el("h2","Requests"))}
- else v.append(el("h2","Open requests"));
- sorted.forEach(r=>v.append(card(r)));if(!sorted.length)v.append(el("p","No open requests."))}
+ else{const seg=el("div",null,"seg");[["live","Live"],["reports","Reports"],["shouts","Shoutouts"]].forEach(([k,l])=>{const b=el("button",l,tab===k?"on":"");b.onclick=()=>{tab=k;note="";k==="live"?draw():loadReport()};seg.append(b)});v.append(seg);
+  if(tab==="reports")return reportView(v);if(tab==="shouts")return shoutView(v);v.append(el("h2","Open requests"))}
+ sorted.forEach(r=>v.append(card(r)));if(!sorted.length)v.append(el("p","No open requests.","soft"))}
 $("asServer").onclick=()=>{role="server";draw()};$("asManager").onclick=()=>{role="manager";draft=null;draw()};
-let due="";setInterval(()=>{const d=Object.keys(timers).filter(n=>Date.now()>=timers[n]).join();if(d!==due){due=d;draw()}},1000);
+let due="";setInterval(()=>{const d=Object.keys(timers).filter(n=>Date.now()>=timers[n]).join();if(d!==due){due=d;if(role==="server")draw()}},1000);
 setInterval(load,2000);load();
 </script></body></html>
