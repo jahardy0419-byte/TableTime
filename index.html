@@ -62,9 +62,18 @@ header{display:flex;align-items:center;gap:12px;padding:calc(12px + env(safe-are
 .stats3{grid-template-columns:repeat(3,1fr)}.stats3 b{font:700 1.5rem var(--mono)}
 #scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:15}
 @media(max-width:719px){#menu{display:inline-flex;align-items:center;justify-content:center}
+h1{font-size:1.05rem;white-space:nowrap}#where{font-size:.75rem;text-align:right}
 #side{position:fixed;z-index:20;left:0;top:0;bottom:0;max-height:none;width:min(290px,84vw);background:var(--bg);transform:translateX(-103%);transition:transform .2s;padding-top:calc(12px + env(safe-area-inset-top));box-shadow:6px 0 24px rgba(0,0,0,.5)}
 #side.open{transform:none}}
 @media(prefers-reduced-motion:reduce){#side{transition:none}}
+.plan{position:relative;width:100%;aspect-ratio:4/3;border:1px solid var(--line);border-radius:12px;background:radial-gradient(var(--line) 1px,transparent 1px) 0 0/24px 24px,var(--card);overflow:hidden}
+.tbl{position:absolute;transform:translate(-50%,-50%);padding:0;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;font:700 1rem var(--mono);background:var(--bg);border:2px solid var(--line)}
+.tbl.l1,.tbl-key.l1{border-color:var(--l1);background:rgba(110,168,255,.18)}.tbl.l2,.tbl-key.l2{border-color:var(--l2);background:rgba(255,181,71,.2)}.tbl.l3,.tbl-key.l3{border-color:var(--l3);background:rgba(255,93,115,.25)}
+.tbl.own,.tbl-key.own{border-color:var(--brand);background:rgba(34,211,238,.18);color:var(--brand)}
+.plan.editing .tbl{touch-action:none;cursor:grab;border-style:dashed}.tbl.sel{box-shadow:0 0 0 3px var(--brand)}
+.tbl:active{transform:translate(-50%,-50%) scale(.97)}
+.keyrow{display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0 14px}.keyitem{display:flex;align-items:center;gap:8px}
+.mini{display:inline-block;border:2px solid var(--soft);background:var(--bg);flex:none}
 </style></head><body>
 <header><button id="menu" aria-label="Open menu">☰</button><h1>Table Assist</h1><span id="where" class="soft"></span></header>
 <div id="shell"><nav id="side" aria-label="Main menu"></nav><main><p id="banner" role="status" hidden></p><div id="view"></div></main></div>
@@ -77,14 +86,14 @@ const $=id=>document.getElementById(id);
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
 function btn(label,fn,on){const b=el("button",label,on?"on":"");b.onclick=()=>{fn();draw()};return b}
 function banner(){const m=!online?"Not connected. Tell the manager in person.":!live?"Practice mode: this phone does not sync with others.":"";$("banner").textContent=m;$("banner").hidden=!m}
-async function api(path,opt={}){const r=await fetch(C.url+"/rest/v1/"+path,{...opt,signal:AbortSignal.timeout(6000),headers:{apikey:C.key,"Content-Type":"application/json"}});if(!r.ok)throw new Error(r.status);return opt.method?null:r.json()}
+async function api(path,opt={}){const r=await fetch(C.url+"/rest/v1/"+path,{...opt,signal:AbortSignal.timeout(6000),headers:{apikey:C.key,"Content-Type":"application/json",...(opt.headers||{})}});if(!r.ok)throw new Error(r.status);return opt.method?null:r.json()}
 const local=()=>{try{return JSON.parse(localStorage.getItem("requests"))||[]}catch{return rows}};
 const keep=x=>{try{localStorage.setItem("requests",JSON.stringify(x))}catch{}};
 async function load(){try{
  if(live){const since=new Date(Date.now()-30000).toISOString();rows=await api("requests?select=*&or=(status.in.(open,owned),updated_at.gt."+since+")")}
  else rows=local().filter(r=>r.status==="open"||r.status==="owned"||Date.now()-Date.parse(r.updated_at)<30000);
  online=true}catch{online=false}if(role==="server"||role==="manager")await loadEvents();banner();
- const sig=JSON.stringify([rows,events,online,Math.floor(Date.now()/60000)]);if(sig!==seen){seen=sig;if(!role||role==="server"||(role==="manager"&&tab==="live"))draw()}}
+ const sig=JSON.stringify([rows,events,online,Math.floor(Date.now()/60000)]);if(sig!==seen){seen=sig;if(!role||role==="server"||(role==="manager"&&(tab==="live"||(tab==="floor"&&!editing))))draw()}}
 let seen="",tab="live",days=1,report=null,shouts=null,pick={name:"",why:""},note="";
 const WHY=["Great teamwork","Above and beyond","Calm under pressure","Great hospitality"];
 const since=d=>{const x=new Date();x.setHours(0,0,0,0);x.setDate(x.getDate()-(d-1));return x.toISOString()};
@@ -137,7 +146,7 @@ async function hostSend(kind){if(busy)return;if(!seat){note="Tap a table first."
   seat=0;if(kind==="Loved it"){hostTab="praise";note="Great to hear. Who should get the compliment?";loadNames()}}
  catch{note="Not saved. Tell the manager or server in person."}
  busy=false;if(role==="host")draw()}
-function tableTap(v){v.append(el("h2","Which table?"));const g=el("div",null,"grid");for(let n=1;n<=S.tables;n++)g.append(btn(String(n),()=>{seat=n;note=""},seat===n));v.append(g)}
+function tableTap(v){v.append(el("h2","Which table?"));const g=el("div",null,"grid");for(const n of tableNums())g.append(btn(String(n),()=>{seat=n;note=""},seat===n));v.append(g)}
 function hostPanel(v){
  if(hostTab==="praise")return hostView(v);
  tableTap(v);v.append(el("h2",hostTab==="bye"?"How was it?":"What's the occasion?"));const row=el("div",null,"stack");
@@ -167,19 +176,64 @@ function hostView(v){v.append(el("h2","Which server?"));
  const why=el("div",null,"stack");PRAISE.forEach(w=>why.append(btn(w,()=>pick.why=w,pick.why===w)));
  const send=el("button","Save compliment","on");send.onclick=sendPraise;send.disabled=note==="Sending…";send.style.cssText="margin-top:16px;width:100%";v.append(why);noteBox(v);v.append(send);if(note)v.append(el("p",note))}
 const saved=(()=>{try{return JSON.parse(localStorage.getItem("settings"))||{}}catch{return{}}})();
-const S={restaurant:saved.restaurant??(C.restaurant||""),tables:saved.tables||C.tables,seconds:saved.minutes?saved.minutes*60:C.checkBackSeconds,staff:saved.staff||[]};
-function saveSettings(){try{localStorage.setItem("settings",JSON.stringify({restaurant:S.restaurant,tables:S.tables,minutes:Math.round(S.seconds/60),staff:S.staff}))}catch{}}
-const PAGES={manager:[["live","Guest Relations"],["reports","Reports"],["shouts","Shoutouts"],["settings","Settings"]],server:[["floor","Floor"],["quiz","Quick check"]],host:[["bye","Goodbye"],["occasion","Occasion"],["praise","Compliment"]]};
+const TYPES={"2-top":{w:46,h:46,seats:2,r:8},"4-top":{w:58,h:58,seats:4,r:10},"6-top":{w:92,h:58,seats:6,r:10},"Booth":{w:84,h:40,seats:4,r:4},"Bar seat":{w:36,h:36,seats:1,r:50}};
+const defaultPlan=n=>{const cols=n>12?6:4,rows=Math.ceil(n/cols),xs=84/cols,ys=Math.min(26,84/rows);return Array.from({length:n},(_,i)=>({n:i+1,x:Math.round(8+xs*(i%cols)+xs/2),y:Math.round(8+ys*Math.floor(i/cols)+ys/2),type:"4-top"}))};
+const okPlan=p=>Array.isArray(p)&&p.length>0&&p.length<=40&&p.every(t=>Number.isInteger(t.n)&&t.n>0&&t.n<100&&TYPES[t.type]&&isFinite(t.x)&&isFinite(t.y));
+let sync=live?"?":"off",pushT=0;
+const S={rev:saved.rev||0,restaurant:saved.restaurant??(C.restaurant||""),plan:okPlan(saved.plan)?saved.plan:defaultPlan(saved.tables||C.tables),seconds:saved.minutes?saved.minutes*60:C.checkBackSeconds,staff:saved.staff||[]};
+const tableNums=()=>S.plan.map(t=>t.n).sort((a,b)=>a-b);
+const snap=()=>({restaurant:S.restaurant,plan:S.plan,minutes:Math.round(S.seconds/60),staff:S.staff,rev:S.rev});
+const keep2=()=>{try{localStorage.setItem("settings",JSON.stringify(snap()))}catch{}};
+function saveSettings(){S.rev=Date.now();keep2();if(live){clearTimeout(pushT);pushT=setTimeout(pushSettings,400)}}
+async function pushSettings(){try{await api("settings?on_conflict=id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({id:1,data:snap(),updated_at:new Date().toISOString()})});sync="ok"}catch{sync="fail"}}
+const syncKey=()=>JSON.stringify([S.restaurant,S.plan,S.seconds,S.staff]);
+async function loadSettings(){if(!live||editing)return;try{const r=await api("settings?select=data&id=eq.1");sync="ok";const d=r[0]&&r[0].data;
+ if(d&&(d.rev||0)>S.rev){const before=syncKey();
+  if(typeof d.restaurant==="string")S.restaurant=d.restaurant.slice(0,40);if(okPlan(d.plan))S.plan=d.plan;if(d.minutes>=1&&d.minutes<=60)S.seconds=Math.round(d.minutes)*60;
+  if(Array.isArray(d.staff))S.staff=d.staff.filter(x=>typeof x==="string").map(x=>x.slice(0,30)).slice(0,40);S.rev=d.rev;keep2();
+  if(syncKey()!==before&&role&&!["INPUT","TEXTAREA"].includes(document.activeElement.tagName))draw()}}catch{sync="fail"}}
+const syncText=()=>!live?"Practice mode: saved on this device only.":sync==="ok"?"Synced across your devices.":sync==="fail"?"Could not sync, so this is saved on this device only. Run the settings SQL in Supabase.":"Checking sync…";
+const PAGES={manager:[["live","Guest Relations"],["floor","Floor plan"],["reports","Reports"],["shouts","Shoutouts"],["settings","Settings"]],server:[["floor","Floor"],["quiz","Quick check"]],host:[["bye","Goodbye"],["occasion","Occasion"],["praise","Compliment"]]};
 const pageOf=r=>r==="manager"?tab:r==="server"?serverTab:hostTab;
 const cap=w=>w[0].toUpperCase()+w.slice(1);
 function openMenu(o){$("side").classList.toggle("open",o);$("scrim").hidden=!o}
-function setPage(r,k){note="";seat=0;if(r==="manager"){tab=k;if(k==="reports"||k==="shouts")return loadReport()}else if(r==="server")serverTab=k;else{hostTab=k;if(k==="praise")loadNames()}draw()}
+function setPage(r,k){note="";seat=0;if(r==="manager"&&(k==="floor"||k==="settings"))loadSettings();if(r==="manager"){tab=k;if(k==="reports"||k==="shouts")return loadReport()}else if(r==="server")serverTab=k;else{hostTab=k;if(k==="praise")loadNames()}draw()}
 function drawNav(){const nav=$("side");nav.replaceChildren(el("h2","Who is this for?"));
  [["server","Server"],["host","Host"],["manager","Manager"]].forEach(([r,l])=>{const b=el("button",l,"navb"+(role===r?" on":""));b.onclick=()=>choose(r);nav.append(b)});
  if(!role){$("where").textContent="";return}
  nav.append(el("h2",cap(role)));const dueNow=Object.values(timers).some(d=>Date.now()>=d);let label="";
  PAGES[role].forEach(([k,l])=>{const here=pageOf(role)===k;if(here)label=l;const b=el("button",l+(role==="server"&&k==="floor"&&dueNow&&!here?" •":""),"navb"+(here?" on":""));b.onclick=()=>{setPage(role,k);openMenu(false)};nav.append(b)});
  $("where").textContent=cap(role)+" · "+label}
+let editing=false,planSel=0,viewSel=0,confirmDel=false;
+function startDrag(e,c,t,canvas){e.preventDefault();c.setPointerCapture(e.pointerId);const r=canvas.getBoundingClientRect();let moved=false;
+ c.onpointermove=ev=>{moved=true;t.x=Math.min(96,Math.max(4,(ev.clientX-r.left)*100/r.width));t.y=Math.min(96,Math.max(4,(ev.clientY-r.top)*100/r.height));c.style.left=t.x+"%";c.style.top=t.y+"%"};
+ c.onpointerup=c.onpointercancel=()=>{c.onpointermove=c.onpointerup=c.onpointercancel=null;t.x=Math.round(t.x*10)/10;t.y=Math.round(t.y*10)/10;if(moved)saveSettings();planSel=t.n;confirmDel=false;draw()}}
+function addTable(type){if(S.plan.length>=40){note="That is the most tables this plan holds (40).";return}let n=1;while(S.plan.some(t=>t.n===n))n++;const k=S.plan.length;S.plan.push({n,x:50+(k%5-2)*8,y:50+(k%3-1)*10,type});planSel=n;note="Added table "+n+". Drag it into place.";saveSettings()}
+function shape(type,k){const d=TYPES[type];return{w:Math.round(d.w*k),h:Math.round(d.h*k),r:d.r}}
+function floorView(v,sorted){const bar=el("div",null,"row");bar.append(btn(editing?"Done editing":"Edit layout",()=>{editing=!editing;planSel=0;confirmDel=false;note=""},editing));
+ if(editing)Object.keys(TYPES).forEach(k=>bar.append(btn("+ "+k,()=>addTable(k))));v.append(bar);
+ const by={};sorted.filter(r=>r.status==="open"||r.status==="owned").forEach(r=>{const o=by[r.table_no];if(!o||r.level>o.level)by[r.table_no]=r});
+ const canvas=el("div",null,"plan"+(editing?" editing":""));canvas.style.marginTop="12px";
+ S.plan.forEach(t=>{const r=by[t.n],sh=shape(t.type,1),c=el("button",String(t.n)+(r&&r.status==="owned"?" ✓":""),"tbl"+(r?(r.status==="owned"?" own":" l"+r.level):"")+(editing&&planSel===t.n?" sel":""));
+  Object.assign(c.style,{left:t.x+"%",top:t.y+"%",width:sh.w+"px",height:sh.h+"px",borderRadius:sh.r+"px"});
+  c.setAttribute("aria-label","Table "+t.n+", "+t.type+(r?", "+(r.status==="owned"?"manager on it":LEVELS[r.level]):""));
+  if(editing)c.onpointerdown=e=>startDrag(e,c,t,canvas);else c.onclick=()=>{viewSel=viewSel===t.n?0:t.n;draw()};canvas.append(c)});v.append(canvas);
+ if(editing){const t=S.plan.find(x=>x.n===planSel);
+  if(!t)v.append(el("p","Drag a table to move it. Tap one to change its number or type.","soft"));
+  else{const card=el("div",null,"card");card.append(el("div","Table "+t.n,"big"));
+   const num=el("input");num.id="t_num";num.type="number";num.min=1;num.max=99;num.value=t.n;num.inputMode="numeric";num.style.marginTop="10px";
+   const setn=btn("Set number",()=>{const n=+num.value;if(!Number.isInteger(n)||n<1||n>99)note="Use a number from 1 to 99.";else if(S.plan.some(x=>x!==t&&x.n===n))note="Table "+n+" already exists.";else{t.n=n;planSel=n;saveSettings();note="Saved."}});
+   const types=el("div",null,"row");Object.keys(TYPES).forEach(k=>types.append(btn(k,()=>{t.type=k;saveSettings()},t.type===k)));
+   const del=btn(confirmDel?"Tap again to remove table "+t.n:"Remove table",()=>{if(!confirmDel){confirmDel=true;return}if(S.plan.length<=1){note="Keep at least one table.";confirmDel=false;return}S.plan=S.plan.filter(x=>x!==t);planSel=0;confirmDel=false;note="Removed.";saveSettings()});del.style.marginTop="10px";
+   card.append(num,setn,el("h2","Type"),types,del);v.append(card)}}
+ else{const list=sorted.filter(r=>r.table_no===viewSel);
+  if(!viewSel)v.append(el("p","Tap a table to see its requests.","soft"));else{v.append(el("h2","Table "+viewSel));if(list.length)list.forEach(r=>v.append(card(r)));else v.append(el("p","No open requests at table "+viewSel+".","soft"))}}
+ if(note)v.append(el("p",note));
+ v.append(el("h2","Key"));const key=el("div",null,"card");
+ const types=el("div",null,"keyrow");Object.entries(TYPES).forEach(([k,d])=>{const sh=shape(k,.6),i=el("span",null,"mini");Object.assign(i.style,{width:sh.w+"px",height:sh.h+"px",borderRadius:sh.r+"px"});const w=el("div",null,"keyitem");w.append(i,el("span",k+" · "+d.seats+(d.seats===1?" seat":" seats"),"soft"));types.append(w)});
+ const cols=el("div",null,"keyrow");[["l3","Urgent: now"],["l2","Soon"],["l1","When you can"],["own","Manager on it"],["","No request"]].forEach(([c,l])=>{const i=el("span",null,"mini tbl-key "+c);i.style.width=i.style.height="20px";const w=el("div",null,"keyitem");w.append(i,el("span",l,"soft"));cols.append(w)});
+ key.append(el("div","Table types","soft"),types,el("div","Colors","soft"),cols);v.append(key);
+ v.append(el("p",syncText()+" Hosts and servers use these table numbers.","soft"))}
 function dashboard(v,sorted){const open=sorted.filter(r=>r.status==="open"||r.status==="owned");
  const mins=open.length?Math.max(...open.map(r=>Math.floor((Date.now()-Date.parse(r.created_at))/60000))):0,st=el("div",null,"stats stats3");
  [["Open",String(open.length)],["Urgent",String(open.filter(r=>r.level===3).length)],["Longest",mins+" min"]].forEach(([l,n])=>{const c=el("div",null,"card");c.append(el("span",l,"soft"),el("b",n));st.append(c)});v.append(st);headsUp(v);
@@ -188,8 +242,7 @@ function dashboard(v,sorted){const open=sorted.filter(r=>r.status==="open"||r.st
 function settingsView(v){
  v.append(el("h2","Restaurant name"));const name=el("input");name.id="s_name";name.maxLength=40;name.placeholder="Used in thank-you messages";name.value=S.restaurant;
  name.onchange=()=>{S.restaurant=name.value.trim();saveSettings();note="Saved.";draw()};v.append(name);
- v.append(el("h2","Tables"));const t=el("div",null,"row");t.style.alignItems="center";
- t.append(btn("−",()=>{S.tables=Math.max(1,S.tables-1);saveSettings()}),el("strong",String(S.tables),"big"),btn("+",()=>{S.tables=Math.min(30,S.tables+1);saveSettings()}));v.append(t);
+ v.append(el("h2","Tables"),el("p",S.plan.length+" tables. Change them on the Floor plan page.","soft"));
  v.append(el("h2","Check back after food lands"));const m=el("div",null,"row"),cur=Math.round(S.seconds/60);
  [2,3,4,5,8].forEach(x=>m.append(btn(x+" min",()=>{S.seconds=x*60;saveSettings()},cur===x)));v.append(m);
  v.append(el("h2","Staff first names"));const names=el("div",null,"row");
@@ -197,7 +250,7 @@ function settingsView(v){
  const add=el("input");add.id="s_staff";add.maxLength=30;add.placeholder="Add a first name";add.style.marginTop="10px";
  const go=btn("Add",()=>{const n=add.value.trim().slice(0,30);if(n&&!S.staff.includes(n)&&S.staff.length<40){S.staff.push(n);saveSettings()}});
  add.onkeydown=e=>{if(e.key==="Enter")go.click()};v.append(add,go,el("p","These names show up as quick picks for hosts and shoutouts.","soft"));
- if(note)v.append(el("p",note));v.append(el("p","Settings are saved on this device only. Set them on each device you use.","soft"))}
+ if(note)v.append(el("p",note));v.append(el("p",syncText(),"soft"))}
 function reportView(v){const seg=el("div",null,"seg");[[1,"Today"],[7,"7 days"],[30,"30 days"]].forEach(([d,l])=>{const b=el("button",l,days===d?"on":"");b.onclick=()=>{days=d;loadReport()};seg.append(b)});v.append(seg);
  if(report===null){v.append(el("p","Loading…","soft"));return}
  if(report===false){v.append(el("p","Could not load the report. Check the connection and try again."));return}
@@ -235,7 +288,7 @@ function card(r){const c=el("div",null,"card"),row=el("div",null,"row"),top=el("
   if(role==="manager"&&r.reason==="Unhappy guest"&&(r.status==="open"||r.status==="owned"))row.append(btn("Couldn't make it right",()=>{prior["m"+r.id]=r.status==="owned"?1:0;save(r.id,{status:"done",why:"still unhappy"})}));
   if(r.status!=="done")[["Already handled","handled"],["Not needed","not needed"]].forEach(([l,why])=>row.append(btn(l,()=>{prior[r.id]=r.status;save(r.id,{status:"cancelled",why})})))}
  c.append(row);return c}
-function grid(title,cls,fn,mark){const box=el("div"),row=el("div",null,"grid");box.append(el("h2",title));for(let n=1;n<=S.tables;n++){const x=btn(n+(mark&&timers[n]?" ✓":""),()=>fn(n),mark&&timers[n]);x.setAttribute("aria-label","Table "+n+", "+title);row.append(x)}box.append(row);return box}
+function grid(title,cls,fn,mark){const box=el("div"),row=el("div",null,"grid");box.append(el("h2",title));for(const n of tableNums()){const x=btn(n+(mark&&timers[n]?" ✓":""),()=>fn(n),mark&&timers[n]);x.setAttribute("aria-label","Table "+n+", "+title);row.append(x)}box.append(row);return box}
 function draw(){const v=$("view");v.replaceChildren();drawNav();
  const sorted=[...rows].sort((a,b)=>b.level-a.level||Date.parse(a.created_at)-Date.parse(b.created_at));
  if(!role){v.append(el("p","Choose who is using this device."));return}
@@ -250,10 +303,10 @@ function draw(){const v=$("view");v.replaceChildren();drawNav();
    row.append(btn("All good",()=>delete timers[n],true),btn("Needs a hand",()=>{delete timers[n];draft={n:+n}}));c.append(row);v.append(c)});
   v.append(grid("Food just landed",true,n=>{if(twice("f"+n))delete timers[n];else timers[n]=Date.now()+S.seconds*1000},true),grid("Need a manager now?",false,n=>draft={n}),el("h2","Table finished"),btn("Send a thank-you",()=>{bye={n:0};scrollTo(0,0)}),el("h2","Requests"))}
  else{
-  if(tab==="reports")return reportView(v);if(tab==="shouts")return shoutView(v);if(tab==="settings")return settingsView(v);return dashboard(v,sorted)}
+  if(tab==="reports")return reportView(v);if(tab==="shouts")return shoutView(v);if(tab==="settings")return settingsView(v);if(tab==="floor")return floorView(v,sorted);return dashboard(v,sorted)}
  sorted.forEach(r=>v.append(card(r)));if(!sorted.length)v.append(el("p","No open requests.","soft"))}
 const choose=r=>{if(r!==role){pick={name:"",why:""};note=""}role=r;draft=null;if(r==="manager"&&(tab==="reports"||tab==="shouts"))loadReport();else draw();if(r==="host")loadNames()};
 $("menu").onclick=()=>openMenu(true);$("scrim").onclick=()=>openMenu(false);
 let due="";setInterval(()=>{const d=Object.keys(timers).filter(n=>Date.now()>=timers[n]).join();if(d!==due){due=d;if(role==="server")draw()}},1000);
-draw();setInterval(load,2000);load();
+draw();setInterval(load,2000);load();setInterval(loadSettings,15000);loadSettings();
 </script></body></html>
