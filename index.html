@@ -67,11 +67,11 @@ h1{font-size:1.05rem;white-space:nowrap}#where{font-size:.75rem;text-align:right
 #side.open{transform:none}}
 @media(prefers-reduced-motion:reduce){#side{transition:none}}
 .plan{position:relative;width:100%;aspect-ratio:4/3;border:1px solid var(--line);border-radius:12px;background:radial-gradient(var(--line) 1px,transparent 1px) 0 0/24px 24px,var(--card);overflow:hidden}
-.tbl{position:absolute;transform:translate(-50%,-50%);padding:0;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;font:700 1rem var(--mono);background:var(--bg);border:2px solid var(--line)}
+.tbl{position:absolute;transform:translate(-50%,-50%) rotate(var(--r,0deg));padding:0;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;font:700 1rem var(--mono);background:var(--bg);border:2px solid var(--line)}
 .tbl.l1,.tbl-key.l1{border-color:var(--l1);background:rgba(110,168,255,.18)}.tbl.l2,.tbl-key.l2{border-color:var(--l2);background:rgba(255,181,71,.2)}.tbl.l3,.tbl-key.l3{border-color:var(--l3);background:rgba(255,93,115,.25)}
 .tbl.own,.tbl-key.own{border-color:var(--brand);background:rgba(34,211,238,.18);color:var(--brand)}
 .plan.editing .tbl{touch-action:none;cursor:grab;border-style:dashed}.tbl.sel{box-shadow:0 0 0 3px var(--brand)}
-.tbl:active{transform:translate(-50%,-50%) scale(.97)}
+.tbl:active{transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(.97)}
 .keyrow{display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0 14px}.keyitem{display:flex;align-items:center;gap:8px}
 .mini{display:inline-block;border:2px solid var(--soft);background:var(--bg);flex:none}
 </style></head><body>
@@ -178,7 +178,7 @@ function hostView(v){v.append(el("h2","Which server?"));
 const saved=(()=>{try{return JSON.parse(localStorage.getItem("settings"))||{}}catch{return{}}})();
 const TYPES={"2-top":{w:54,h:34,seats:2,r:17},"4-top":{w:62,h:62,seats:4,r:8},"6-top":{w:100,h:62,seats:6,r:8},"Booth":{w:92,h:38,seats:4,r:4},"Bar seat":{w:36,h:36,seats:1,r:50}};
 const defaultPlan=n=>{const cols=n>12?6:4,rows=Math.ceil(n/cols),xs=84/cols,ys=Math.min(26,84/rows);return Array.from({length:n},(_,i)=>({n:i+1,x:Math.round(8+xs*(i%cols)+xs/2),y:Math.round(8+ys*Math.floor(i/cols)+ys/2),type:"4-top"}))};
-const okPlan=p=>Array.isArray(p)&&p.length>0&&p.length<=40&&p.every(t=>Number.isInteger(t.n)&&t.n>0&&t.n<100&&TYPES[t.type]&&isFinite(t.x)&&isFinite(t.y));
+const okPlan=p=>Array.isArray(p)&&p.length>0&&p.length<=40&&p.every(t=>Number.isInteger(t.n)&&t.n>0&&t.n<100&&TYPES[t.type]&&isFinite(t.x)&&isFinite(t.y)&&(t.rot===undefined||isFinite(t.rot)));
 let sync=live?"?":"off",pushT=0;
 const S={rev:saved.rev||0,restaurant:saved.restaurant??(C.restaurant||""),plan:okPlan(saved.plan)?saved.plan:defaultPlan(saved.tables||C.tables),seconds:saved.minutes?saved.minutes*60:C.checkBackSeconds,staff:saved.staff||[]};
 const tableNums=()=>S.plan.map(t=>t.n).sort((a,b)=>a-b);
@@ -214,8 +214,8 @@ function floorView(v,sorted){const bar=el("div",null,"row");bar.append(btn(editi
  if(editing)Object.keys(TYPES).forEach(k=>bar.append(btn("+ "+k,()=>addTable(k))));v.append(bar);
  const by={};sorted.filter(r=>r.status==="open"||r.status==="owned").forEach(r=>{const o=by[r.table_no];if(!o||r.level>o.level)by[r.table_no]=r});
  const canvas=el("div",null,"plan"+(editing?" editing":""));canvas.style.marginTop="12px";
- S.plan.forEach(t=>{const r=by[t.n],sh=shape(t.type,1),c=el("button",String(t.n)+(r&&r.status==="owned"?" ✓":""),"tbl"+(r?(r.status==="owned"?" own":" l"+r.level):"")+(editing&&planSel===t.n?" sel":""));
-  Object.assign(c.style,{left:t.x+"%",top:t.y+"%",width:sh.w+"px",height:sh.h+"px",borderRadius:sh.r+"px"});if(t.type==="Booth")c.style.borderTopWidth="7px";
+ S.plan.forEach(t=>{const r=by[t.n],sh=shape(t.type,1),c=el("button",null,"tbl"+(r?(r.status==="owned"?" own":" l"+r.level):"")+(editing&&planSel===t.n?" sel":""));
+  Object.assign(c.style,{left:t.x+"%",top:t.y+"%",width:sh.w+"px",height:sh.h+"px",borderRadius:sh.r+"px"});if(t.type==="Booth")c.style.borderTopWidth="7px";c.style.setProperty("--r",(t.rot||0)+"deg");const lab=el("span",String(t.n)+(r&&r.status==="owned"?" ✓":""));lab.style.transform="rotate("+(-(t.rot||0))+"deg)";c.append(lab);
   c.setAttribute("aria-label","Table "+t.n+", "+t.type+(r?", "+(r.status==="owned"?"manager on it":LEVELS[r.level]):""));
   if(editing)c.onpointerdown=e=>startDrag(e,c,t,canvas);else c.onclick=()=>{viewSel=viewSel===t.n?0:t.n;draw()};canvas.append(c)});v.append(canvas);
  if(editing){const t=S.plan.find(x=>x.n===planSel);
@@ -225,7 +225,8 @@ function floorView(v,sorted){const bar=el("div",null,"row");bar.append(btn(editi
    const setn=btn("Set number",()=>{const n=+num.value;if(!Number.isInteger(n)||n<1||n>99)note="Use a number from 1 to 99.";else if(S.plan.some(x=>x!==t&&x.n===n))note="Table "+n+" already exists.";else{t.n=n;planSel=n;saveSettings();note="Saved."}});
    const types=el("div",null,"row");Object.keys(TYPES).forEach(k=>types.append(btn(k,()=>{t.type=k;saveSettings()},t.type===k)));
    const del=btn(confirmDel?"Tap again to remove table "+t.n:"Remove table",()=>{if(!confirmDel){confirmDel=true;return}if(S.plan.length<=1){note="Keep at least one table.";confirmDel=false;return}S.plan=S.plan.filter(x=>x!==t);planSel=0;confirmDel=false;note="Removed.";saveSettings()});del.style.marginTop="10px";
-   card.append(num,setn,el("h2","Type"),types,del);v.append(card)}}
+   const rot=el("div",null,"row");[["↺ 15°",-15],["↻ 15°",15],["Rotate 90°",90]].forEach(([l,d])=>rot.append(btn(l,()=>{t.rot=((t.rot||0)+d+360)%360;saveSettings()})));
+   card.append(num,setn,el("h2","Type"),types,el("h2","Rotate ("+(t.rot||0)+"°)"),rot,del);v.append(card)}}
  else{const list=sorted.filter(r=>r.table_no===viewSel);
   if(!viewSel)v.append(el("p","Tap a table to see its requests.","soft"));else{v.append(el("h2","Table "+viewSel));if(list.length)list.forEach(r=>v.append(card(r)));else v.append(el("p","No open requests at table "+viewSel+".","soft"))}}
  if(note)v.append(el("p",note));
