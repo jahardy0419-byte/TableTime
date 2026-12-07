@@ -229,10 +229,10 @@ function floorView(v,sorted){const bar=el("div",null,"row");bar.append(btn(editi
  else{const list=sorted.filter(r=>r.table_no===viewSel);
   if(!viewSel)v.append(el("p","Tap a table to see its requests.","soft"));else{v.append(el("h2","Table "+viewSel));if(list.length)list.forEach(r=>v.append(card(r)));else v.append(el("p","No open requests at table "+viewSel+".","soft"))}}
  if(note)v.append(el("p",note));
- v.append(el("h2","Key"));const key=el("div",null,"card");
+ if(editing){v.append(el("h2","Key"));const key=el("div",null,"card");
  const types=el("div",null,"keyrow");Object.entries(TYPES).forEach(([k,d])=>{const sh=shape(k,.6),i=el("span",null,"mini");Object.assign(i.style,{width:sh.w+"px",height:sh.h+"px",borderRadius:sh.r+"px"});if(k==="Booth")i.style.borderTopWidth="5px";const w=el("div",null,"keyitem");w.append(i,el("span",k+" · "+d.seats+(d.seats===1?" seat":" seats"),"soft"));types.append(w)});
  const cols=el("div",null,"keyrow");[["l3","Urgent: now"],["l2","Soon"],["l1","When you can"],["own","Manager on it"],["","No request"]].forEach(([c,l])=>{const i=el("span",null,"mini tbl-key "+c);i.style.width=i.style.height="20px";const w=el("div",null,"keyitem");w.append(i,el("span",l,"soft"));cols.append(w)});
- key.append(el("div","Table types","soft"),types,el("div","Colors","soft"),cols);v.append(key);
+ key.append(el("div","Table types","soft"),types,el("div","Colors","soft"),cols);v.append(key);}
  v.append(el("p",syncText()+" Hosts and servers use these table numbers.","soft"))}
 function dashboard(v,sorted){const open=sorted.filter(r=>r.status==="open"||r.status==="owned");
  const mins=open.length?Math.max(...open.map(r=>Math.floor((Date.now()-Date.parse(r.created_at))/60000))):0,st=el("div",null,"stats stats3");
