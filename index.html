@@ -155,6 +155,7 @@ async function hostSend(kind){if(busy)return;if(!seat){note="Tap a table first."
  busy=false;if(role==="host")draw()}
 function tableTap(v){v.append(el("h2","Which table?"));const g=el("div",null,"grid");for(const n of tableNums())g.append(btn(String(n),()=>{seat=n;note=""},seat===n));v.append(g)}
 function hostPanel(v){
+ if(hostTab==="thanks"){if(!bye)bye={n:0};return byeView(v)}
  if(hostTab==="praise")return hostView(v);
  tableTap(v);v.append(el("h2",hostTab==="bye"?"How was it?":"What's the occasion?"));const row=el("div",null,"stack");
  (hostTab==="bye"?["Loved it","Okay","Unhappy"]:OCCASIONS).forEach(k=>{const b=el("button",k==="Unhappy"?"Unhappy (alerts manager)":k);b.disabled=busy;b.onclick=()=>hostSend(k);row.append(b)});v.append(row);if(note)v.append(el("p",note))}
@@ -200,11 +201,11 @@ async function loadSettings(){if(!live||editing)return;try{const r=await api("se
   if(Array.isArray(d.staff))S.staff=d.staff.filter(x=>typeof x==="string").map(x=>x.slice(0,30)).slice(0,40);S.rev=d.rev;keep2();
   if(syncKey()!==before&&role&&!["INPUT","TEXTAREA"].includes(document.activeElement.tagName))draw()}}catch{sync="fail"}}
 const syncText=()=>!live?"Practice mode: saved on this device only.":sync==="ok"?"Synced across your devices.":sync==="fail"?"Could not sync, so this is saved on this device only. Run the settings SQL in Supabase.":"Checking sync…";
-const PAGES={manager:[["live","Guest Relations"],["floor","Floor plan"],["reports","Reports"],["shouts","Shoutouts"],["settings","Settings"]],server:[["floor","Floor"],["quiz","Quick check"]],host:[["bye","Goodbye"],["occasion","Occasion"],["praise","Compliment"]]};
+const PAGES={manager:[["live","Guest Relations"],["floor","Floor plan"],["reports","Reports"],["shouts","Shoutouts"],["settings","Settings"]],server:[["floor","Floor"],["quiz","Quick check"]],host:[["bye","Goodbye"],["occasion","Occasion"],["thanks","Thank-you"],["praise","Compliment"]]};
 const pageOf=r=>r==="manager"?tab:r==="server"?serverTab:hostTab;
 const cap=w=>w[0].toUpperCase()+w.slice(1);
 function openMenu(o){$("side").classList.toggle("open",o);$("scrim").hidden=!o}
-function setPage(r,k){note="";seat=0;if(r==="manager"&&(k==="floor"||k==="settings"))loadSettings();if(r==="manager"){tab=k;if(k==="reports"||k==="shouts")return loadReport()}else if(r==="server")serverTab=k;else{hostTab=k;if(k==="praise")loadNames()}draw()}
+function setPage(r,k){note="";seat=0;if(r==="manager"&&(k==="floor"||k==="settings"))loadSettings();if(r==="manager"){tab=k;if(k==="reports"||k==="shouts")return loadReport()}else if(r==="server")serverTab=k;else{hostTab=k;bye=null;if(k==="praise")loadNames()}draw()}
 function drawNav(){const nav=$("side");nav.replaceChildren(el("h2","Who is this for?"));
  [["server","Server"],["host","Host"],["manager","Manager"]].forEach(([r,l])=>{const b=el("button",l,"navb"+(role===r?" on":""));b.onclick=()=>choose(r);nav.append(b)});
  if(!role){$("where").textContent="";return}
@@ -313,7 +314,7 @@ function draw(){const v=$("view");v.replaceChildren();drawNav();
  else{
   if(tab==="reports")return reportView(v);if(tab==="shouts")return shoutView(v);if(tab==="settings")return settingsView(v);if(tab==="floor")return floorView(v,sorted);return dashboard(v,sorted)}
  sorted.forEach(r=>v.append(card(r)));if(!sorted.length)v.append(el("p","No open requests.","soft"));if(role==="server")shoutFeed(v)}
-const choose=r=>{if(r!==role){pick={name:"",why:""};note=""}role=r;draft=null;if(r==="manager"&&(tab==="reports"||tab==="shouts"))loadReport();else draw();if(r==="host")loadNames();if(r==="server")loadSShouts()};
+const choose=r=>{if(r!==role){pick={name:"",why:""};note="";bye=null}role=r;draft=null;if(r==="manager"&&(tab==="reports"||tab==="shouts"))loadReport();else draw();if(r==="host")loadNames();if(r==="server")loadSShouts()};
 $("menu").onclick=()=>openMenu(true);$("scrim").onclick=()=>openMenu(false);
 let due="";setInterval(()=>{const d=Object.keys(timers).filter(n=>Date.now()>=timers[n]).join();if(d!==due){due=d;if(role==="server")draw()}},1000);
 draw();setInterval(load,2000);load();setInterval(loadSettings,15000);loadSettings();setInterval(()=>{if(role==="server")loadSShouts()},15000);
