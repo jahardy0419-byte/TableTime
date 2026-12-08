@@ -102,6 +102,13 @@ async function loadReport(){const d=days,from=since(d);report=null;shouts=null;d
  try{r=live?await api("requests?select=*&order=created_at.desc&limit=1000&created_at=gte."+from):local().filter(x=>x.created_at>=from)}catch{r=false}
  try{h=live?await api("shoutouts?select=*&order=created_at.desc&limit=500&created_at=gte."+from):localShouts().filter(x=>x.created_at>=from)}catch{h=false}
  if(d!==days)return;report=r;shouts=h;draw()}
+let sShouts=null;
+async function loadSShouts(){const from=since(7);let h;try{h=live?await api("shoutouts?select=*&order=created_at.desc&limit=15&created_at=gte."+from):localShouts().filter(x=>x.created_at>=from).slice(0,15)}catch{h=false}
+ sShouts=h;if(role==="server"&&serverTab==="floor"&&!draft&&!bye&&!document.activeElement.matches("input,textarea"))draw()}
+function shoutFeed(v){v.append(el("h2","Shoutouts this week"));
+ if(sShouts===false)v.append(el("p","Shoutouts are not reachable right now.","soft"));
+ else if(!sShouts||!sShouts.length)v.append(el("p",sShouts?"No shoutouts yet this week.":"Loading…","soft"));
+ else sShouts.forEach(x=>{const c=el("div",null,"card");c.append(el("div",x.name,"big"),el("div",x.why+(x.source==="guest"?" · Guest compliment":"")+" · "+new Date(x.created_at).toLocaleDateString([],{weekday:"short",month:"short",day:"numeric"}),"soft"));if(x.note)c.append(el("p",x.note));v.append(c)})}
 async function sendShout(){const item={name:pick.name.trim(),why:pick.why,...extra()};if(!item.name||!item.why){note="Add a first name and pick a reason.";draw();return}
  note="Sending…";draw();try{
   if(live)await api("shoutouts",{method:"POST",body:JSON.stringify(item)});
@@ -305,9 +312,9 @@ function draw(){const v=$("view");v.replaceChildren();drawNav();
   v.append(grid("Food just landed",true,n=>{if(twice("f"+n))delete timers[n];else timers[n]=Date.now()+S.seconds*1000},true),grid("Need a manager now?",false,n=>draft={n}),el("h2","Table finished"),btn("Send a thank-you",()=>{bye={n:0};scrollTo(0,0)}),el("h2","Requests"))}
  else{
   if(tab==="reports")return reportView(v);if(tab==="shouts")return shoutView(v);if(tab==="settings")return settingsView(v);if(tab==="floor")return floorView(v,sorted);return dashboard(v,sorted)}
- sorted.forEach(r=>v.append(card(r)));if(!sorted.length)v.append(el("p","No open requests.","soft"))}
-const choose=r=>{if(r!==role){pick={name:"",why:""};note=""}role=r;draft=null;if(r==="manager"&&(tab==="reports"||tab==="shouts"))loadReport();else draw();if(r==="host")loadNames()};
+ sorted.forEach(r=>v.append(card(r)));if(!sorted.length)v.append(el("p","No open requests.","soft"));if(role==="server")shoutFeed(v)}
+const choose=r=>{if(r!==role){pick={name:"",why:""};note=""}role=r;draft=null;if(r==="manager"&&(tab==="reports"||tab==="shouts"))loadReport();else draw();if(r==="host")loadNames();if(r==="server")loadSShouts()};
 $("menu").onclick=()=>openMenu(true);$("scrim").onclick=()=>openMenu(false);
 let due="";setInterval(()=>{const d=Object.keys(timers).filter(n=>Date.now()>=timers[n]).join();if(d!==due){due=d;if(role==="server")draw()}},1000);
-draw();setInterval(load,2000);load();setInterval(loadSettings,15000);loadSettings();
+draw();setInterval(load,2000);load();setInterval(loadSettings,15000);loadSettings();setInterval(()=>{if(role==="server")loadSShouts()},15000);
 </script></body></html>
