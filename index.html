@@ -150,16 +150,19 @@ async function loadEvents(){const from=new Date(Date.now()-7200000).toISOString(
 async function hostSend(kind){if(busy)return;if(!seat){note="Tap a table first.";draw();return}const n=seat;busy=true;note="Saving…";draw();
  try{if(kind==="Unhappy"){await post("requests",{table_no:n,reason:"Unhappy guest",level:3,source:"host",...(live?{}:{status:"open",why:"",updated_at:new Date().toISOString()})});note="Manager alerted for table "+n+". Tell them in person if you can."}
    else{await post("host_events",{table_no:n,kind});note=OCCASIONS.includes(kind)?kind+" heads-up sent for table "+n+".":"Saved for table "+n+": "+kind+"."}
-  seat=0;if(kind==="Loved it"){hostTab="praise";note="Great to hear. Who should get the compliment?";loadNames()}}
+  seat=0;if(hostTab==="bye"&&kind!=="Unhappy"){const e=events.find(x=>x.table_no===n);thx={n,kind:e?e.kind:"",mood:kind};note=""}}
  catch{note="Not saved. Tell the manager or server in person."}
  busy=false;if(role==="host")draw()}
 function tableTap(v){v.append(el("h2","Which table?"));const g=el("div",null,"grid");for(const n of tableNums())g.append(btn(String(n),()=>{seat=n;note=""},seat===n));v.append(g)}
 function hostPanel(v){
- if(hostTab==="thanks"){if(!bye)bye={n:0};return byeView(v)}
+ if(hostTab==="bye"&&thx)return thxView(v);
  if(hostTab==="praise")return hostView(v);
  tableTap(v);v.append(el("h2",hostTab==="bye"?"How was it?":"What's the occasion?"));const row=el("div",null,"stack");
  (hostTab==="bye"?["Loved it","Okay","Unhappy"]:OCCASIONS).forEach(k=>{const b=el("button",k==="Unhappy"?"Unhappy (alerts manager)":k);b.disabled=busy;b.onclick=()=>hostSend(k);row.append(b)});v.append(row);if(note)v.append(el("p",note))}
-let bye=null;
+let bye=null,thx=null;
+function thxView(v){v.append(el("h2","Goodbye message for table "+thx.n));const row=el("div",null,"row");[["","General"],...OCCASIONS.map(k=>[k,k])].forEach(([k,l])=>row.append(btn(l,()=>thx.kind=k,thx.kind===k)));
+ const c=el("div",null,"card");c.style.marginTop="12px";const msg=thanks(thx.kind);c.append(el("p",msg));v.append(row,c,el("p","Saved as "+thx.mood+". Nothing is texted. Say it at the door, or copy it for your own use.","soft"));
+ const r=el("div",null,"row"),cp=btn("Copy message",()=>{try{navigator.clipboard.writeText(msg).then(()=>{cp.textContent="Copied"},()=>{})}catch{}},false);r.append(cp,btn(thx.mood==="Loved it"?"Add a compliment":"Done",()=>{const m=thx.mood;thx=null;if(m==="Loved it"){hostTab="praise";note="Who should get the compliment?";loadNames()}},true));v.append(r)}
 function thanks(kind){const name=S.restaurant||"our restaurant";return "Thank you so much for joining us at "+name+"! "+(kind==="Birthday"?"It was a joy to help celebrate your birthday. ":kind==="Anniversary"?"Happy anniversary, and thank you for celebrating with us. ":kind==="First visit"?"We're so glad you gave us a try. ":"")+"We hope to see you again soon."}
 function byeView(v){if(!bye.n){v.append(grid("Which table is done?",false,n=>{const e=events.find(x=>x.table_no===n);bye={n,kind:e?e.kind:""};delete timers[n]},false),btn("Back",()=>bye=null));return}
  v.append(el("h2","Thank-you for table "+bye.n));const row=el("div",null,"row");[["","General"],...OCCASIONS.map(k=>[k,k])].forEach(([k,l])=>row.append(btn(l,()=>{bye.kind=k;bye.sent=false},bye.kind===k)));
@@ -201,11 +204,11 @@ async function loadSettings(){if(!live||editing)return;try{const r=await api("se
   if(Array.isArray(d.staff))S.staff=d.staff.filter(x=>typeof x==="string").map(x=>x.slice(0,30)).slice(0,40);S.rev=d.rev;keep2();
   if(syncKey()!==before&&role&&!["INPUT","TEXTAREA"].includes(document.activeElement.tagName))draw()}}catch{sync="fail"}}
 const syncText=()=>!live?"Practice mode: saved on this device only.":sync==="ok"?"Synced across your devices.":sync==="fail"?"Could not sync, so this is saved on this device only. Run the settings SQL in Supabase.":"Checking sync…";
-const PAGES={manager:[["live","Guest Relations"],["floor","Floor plan"],["reports","Reports"],["shouts","Shoutouts"],["settings","Settings"]],server:[["floor","Floor"],["quiz","Quick check"]],host:[["bye","Goodbye"],["occasion","Occasion"],["thanks","Thank-you"],["praise","Compliment"]]};
+const PAGES={manager:[["live","Guest Relations"],["floor","Floor plan"],["reports","Reports"],["shouts","Shoutouts"],["settings","Settings"]],server:[["floor","Floor"],["quiz","Quick check"]],host:[["bye","Goodbye"],["occasion","Occasion"],["praise","Compliment"]]};
 const pageOf=r=>r==="manager"?tab:r==="server"?serverTab:hostTab;
 const cap=w=>w[0].toUpperCase()+w.slice(1);
 function openMenu(o){$("side").classList.toggle("open",o);$("scrim").hidden=!o}
-function setPage(r,k){note="";seat=0;if(r==="manager"&&(k==="floor"||k==="settings"))loadSettings();if(r==="manager"){tab=k;if(k==="reports"||k==="shouts")return loadReport()}else if(r==="server")serverTab=k;else{hostTab=k;bye=null;if(k==="praise")loadNames()}draw()}
+function setPage(r,k){note="";seat=0;if(r==="manager"&&(k==="floor"||k==="settings"))loadSettings();if(r==="manager"){tab=k;if(k==="reports"||k==="shouts")return loadReport()}else if(r==="server")serverTab=k;else{hostTab=k;bye=null;thx=null;if(k==="praise")loadNames()}draw()}
 function drawNav(){const nav=$("side");nav.replaceChildren(el("h2","Who is this for?"));
  [["server","Server"],["host","Host"],["manager","Manager"]].forEach(([r,l])=>{const b=el("button",l,"navb"+(role===r?" on":""));b.onclick=()=>choose(r);nav.append(b)});
  if(!role){$("where").textContent="";return}
@@ -314,7 +317,7 @@ function draw(){const v=$("view");v.replaceChildren();drawNav();
  else{
   if(tab==="reports")return reportView(v);if(tab==="shouts")return shoutView(v);if(tab==="settings")return settingsView(v);if(tab==="floor")return floorView(v,sorted);return dashboard(v,sorted)}
  sorted.forEach(r=>v.append(card(r)));if(!sorted.length)v.append(el("p","No open requests.","soft"));if(role==="server")shoutFeed(v)}
-const choose=r=>{if(r!==role){pick={name:"",why:""};note="";bye=null}role=r;draft=null;if(r==="manager"&&(tab==="reports"||tab==="shouts"))loadReport();else draw();if(r==="host")loadNames();if(r==="server")loadSShouts()};
+const choose=r=>{if(r!==role){pick={name:"",why:""};note="";bye=null;thx=null}role=r;draft=null;if(r==="manager"&&(tab==="reports"||tab==="shouts"))loadReport();else draw();if(r==="host")loadNames();if(r==="server")loadSShouts()};
 $("menu").onclick=()=>openMenu(true);$("scrim").onclick=()=>openMenu(false);
 let due="";setInterval(()=>{const d=Object.keys(timers).filter(n=>Date.now()>=timers[n]).join();if(d!==due){due=d;if(role==="server")draw()}},1000);
 draw();setInterval(load,2000);load();setInterval(loadSettings,15000);loadSettings();setInterval(()=>{if(role==="server")loadSShouts()},15000);
