@@ -153,7 +153,7 @@ async function hostSend(kind){if(busy)return;if(!seat){note="Tap a table first."
   seat=0;if(hostTab==="bye"&&kind!=="Unhappy"){const e=events.find(x=>x.table_no===n);thx={n,kind:e?e.kind:"",mood:kind};note=""}}
  catch{note="Not saved. Tell the manager or server in person."}
  busy=false;if(role==="host")draw()}
-function tableTap(v){v.append(el("h2","Which table?"));groups().forEach(([name,l])=>{if(name)v.append(el("p",name,"soft"));const g=el("div",null,"grid");l.forEach(n=>g.append(btn(String(n),()=>{seat=n;note=""},seat===n)));v.append(g)})}
+function tableTap(v){v.append(el("h2","Which table?"));groups().forEach(([name,l,col])=>{if(name)v.append(tag(name,col));const g=el("div",null,"grid");l.forEach(n=>g.append(btn(String(n),()=>{seat=n;note=""},seat===n)));v.append(g)})}
 function hostPanel(v){
  if(hostTab==="bye"&&thx)return thxView(v);
  if(hostTab==="praise")return hostView(v);
@@ -189,6 +189,8 @@ function hostView(v){v.append(el("h2","Which server?"));
 const saved=(()=>{try{return JSON.parse(localStorage.getItem("settings"))||{}}catch{return{}}})();
 const TYPES={"2-top":{w:54,h:34,seats:2,r:17},"4-top":{w:62,h:62,seats:4,r:8},"6-top":{w:100,h:62,seats:6,r:8},"Booth":{w:92,h:38,seats:4,r:4},"Bar seat":{w:36,h:36,seats:1,r:50}};
 const defaultPlan=n=>{const cols=n>12?6:4,rows=Math.ceil(n/cols),xs=84/cols,ys=Math.min(26,84/rows);return Array.from({length:n},(_,i)=>({n:i+1,x:Math.round(8+xs*(i%cols)+xs/2),y:Math.round(8+ys*Math.floor(i/cols)+ys/2),type:"4-top"}))};
+const PAL=['#a78bfa','#4ade80','#f472b6','#facc15','#2dd4bf','#e879f9','#a3e635','#94a3b8'];
+const colorOf=(r,i)=>r&&/^#[0-9a-f]{6}$/i.test(r.color||'')?r.color:PAL[(i||0)%PAL.length];
 const okRanges=r=>Array.isArray(r)&&r.length<=12&&r.every(x=>x&&typeof x.name==='string'&&x.name.length<=24&&Number.isInteger(x.from)&&Number.isInteger(x.to)&&x.from>=1&&x.to<1000&&x.from<=x.to);
 const okPlan=p=>Array.isArray(p)&&p.length>0&&p.length<=40&&p.every(t=>Number.isInteger(t.n)&&t.n>0&&t.n<1000&&TYPES[t.type]&&isFinite(t.x)&&isFinite(t.y)&&(t.rot===undefined||isFinite(t.rot)));
 let sync=live?"?":"off",pushT=0;
@@ -224,14 +226,18 @@ function addTable(type){if(S.plan.length>=40){note="That is the most tables this
 function shape(type,k){const d=TYPES[type];return{w:Math.round(d.w*k),h:Math.round(d.h*k),r:d.r}}
 function floorView(v,sorted){const bar=el("div",null,"row");bar.append(btn(editing?"Done editing":"Edit layout",()=>{editing=!editing;planSel=0;confirmDel=false;note=""},editing));
  if(editing)Object.keys(TYPES).forEach(k=>bar.append(btn("+ "+k,()=>addTable(k))));v.append(bar);
- const grp=groups();if(S.ranges.length&&!grp.some(g=>g[0]===sec))sec=grp[0]?grp[0][0]:"";if(!S.ranges.length)sec="";const mine=sec?new Set(grp.find(g=>g[0]===sec)[1]):null;
- if(S.ranges.length){const sb=el("div",null,"row");sb.style.marginTop="10px";grp.map(g=>[g[0],g[0]+(sorted.some(r=>(r.status==="open"||r.status==="owned")&&g[1].includes(r.table_no))?" •":"")]).forEach(([k,l],i)=>sb.append(btn(l,()=>{sec=k;planSel=0;viewSel=0;confirmDel=false;note=""},sec===grp[i][0])));v.append(sb)}
+ const inR=(r,n)=>n>=r.from&&n<=r.to,otherN=S.plan.map(t=>t.n).filter(n=>!S.ranges.some(r=>inR(r,n)));
+ const secs=S.ranges.map((r,i)=>({name:r.name,col:colorOf(r,i),has:n=>inR(r,n)}));if(S.ranges.length&&otherN.length)secs.push({name:"Other",col:"#64748b",has:n=>!S.ranges.some(r=>inR(r,n))});
+ if(!secs.some(x=>x.name===sec))sec=secs[0]?secs[0].name:"";const cur=secs.find(x=>x.name===sec);
+ if(secs.length){const sb=el("div",null,"row");sb.style.marginTop="10px";secs.forEach(x=>{const busy=sorted.some(r=>(r.status==="open"||r.status==="owned")&&x.has(r.table_no));const b=btn("",()=>{sec=x.name;planSel=0;viewSel=0;confirmDel=false;note=""},sec===x.name);
+   const dot=el("span");dot.style.cssText="display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;vertical-align:-2px;background:"+x.col+";border:2px solid rgba(255,255,255,.55)";b.append(dot,document.createTextNode(x.name+(busy?" •":"")));b.style.borderColor=x.col;b.style.borderWidth="2px";sb.append(b)});v.append(sb)}
  const by={};sorted.filter(r=>r.status==="open"||r.status==="owned").forEach(r=>{const o=by[r.table_no];if(!o||r.level>o.level)by[r.table_no]=r});
- const canvas=el("div",null,"plan"+(editing?" editing":""));canvas.style.marginTop="12px";
- S.plan.filter(t=>!mine||mine.has(t.n)).forEach(t=>{const r=by[t.n],sh=shape(t.type,1),c=el("button",null,"tbl"+(r?(r.status==="owned"?" own":" l"+r.level):"")+(editing&&planSel===t.n?" sel":""));
+ const canvas=el("div",null,"plan"+(editing?" editing":""));canvas.style.marginTop="12px";if(cur){canvas.style.borderColor=cur.col;canvas.style.borderWidth="2px"}
+ S.plan.filter(t=>!cur||cur.has(t.n)).forEach(t=>{const r=by[t.n],sh=shape(t.type,1),c=el("button",null,"tbl"+(r?(r.status==="owned"?" own":" l"+r.level):"")+(editing&&planSel===t.n?" sel":""));
   Object.assign(c.style,{left:t.x+"%",top:t.y+"%",width:sh.w+"px",height:sh.h+"px",borderRadius:sh.r+"px"});if(t.type==="Booth")c.style.borderTopWidth="7px";c.style.setProperty("--r",(t.rot||0)+"deg");const lab=el("span",String(t.n)+(r&&r.status==="owned"?" ✓":""));lab.style.transform="rotate("+(-(t.rot||0))+"deg)";c.append(lab);
   c.setAttribute("aria-label","Table "+t.n+", "+t.type+(r?", "+(r.status==="owned"?"manager on it":LEVELS[r.level]):""));
   if(editing)c.onpointerdown=e=>startDrag(e,c,t,canvas);else c.onclick=()=>{viewSel=viewSel===t.n?0:t.n;draw()};canvas.append(c)});v.append(canvas);
+ if(cur&&!S.plan.some(t=>cur.has(t.n)))v.append(el("p","No tables in "+cur.name+" yet. "+(editing?"Use the + buttons above to add some.":"Tap Edit layout, then add tables, or use Add missing tables in Settings."),"soft"));
  if(editing){const t=S.plan.find(x=>x.n===planSel);
   if(!t)v.append(el("p","Drag a table to move it. Tap one to change its number or type.","soft"));
   else{const card=el("div",null,"card");card.append(el("div","Table "+t.n,"big"));
@@ -254,20 +260,22 @@ function dashboard(v,sorted){const open=sorted.filter(r=>r.status==="open"||r.st
  [["Open",String(open.length)],["Urgent",String(open.filter(r=>r.level===3).length)],["Longest",mins+" min"]].forEach(([l,n])=>{const c=el("div",null,"card");c.append(el("span",l,"soft"),el("b",n));st.append(c)});v.append(st);headsUp(v);
  [["Waiting for a manager",r=>r.status==="open"],["Manager on it",r=>r.status==="owned"],["Just closed",r=>r.status==="done"||r.status==="cancelled"]].forEach(([t,f])=>{const l=sorted.filter(f);if(l.length){v.append(el("h2",t));l.forEach(r=>v.append(card(r)))}});
  if(!sorted.length)v.append(el("p","No open requests. All clear.","soft"))}
-let rg={name:"",from:"",to:""};
+let rg={name:"",from:"",to:"",col:""};
 function rangesUI(v){v.append(el("h2","Table number ranges"),el("p","Group tables by section, like Patio 100 to 120. Servers and hosts will see tables grouped under these names. Numbers can go up to 999.","soft"));
  S.ranges.forEach((r,i)=>{const c=el("div",null,"card"),row=el("div",null,"row");const have=S.plan.filter(t=>t.n>=r.from&&t.n<=r.to).length,total=r.to-r.from+1;
-  c.append(el("div",r.name,"big"),el("p",r.from+" to "+r.to+" · "+have+" of "+total+" tables on the floor plan","soft"));
+  const sw=el("div",null,"row");PAL.forEach(pc=>{const b=btn("",()=>{r.color=pc;saveSettings()},colorOf(r,i)===pc);b.style.cssText="min-width:40px;width:40px;padding:0;background:"+pc+";border:3px solid "+(colorOf(r,i)===pc?"#fff":"transparent");b.setAttribute("aria-label","Color "+pc);sw.append(b)});
+  c.append(el("div",r.name,"big"),sw,el("p",r.from+" to "+r.to+" · "+have+" of "+total+" tables on the floor plan","soft"));
   if(have<total)row.append(btn("Add missing tables",()=>{let added=0;for(let n=r.from;n<=r.to;n++){if(S.plan.length>=40){note="Stopped at 40 tables, the most a plan holds.";break}if(!S.plan.some(t=>t.n===n)){const k=S.plan.filter(t=>t.n>=r.from&&t.n<=r.to).length;S.plan.push({n,x:12+(k%8)*11,y:12+Math.floor(k/8)*14,type:"4-top"});added++}}if(added)note="Added "+added+" tables. Place them on the Floor plan page.";saveSettings()}));
   row.append(btn("Remove range",()=>{S.ranges.splice(i,1);saveSettings()}));c.append(row);v.append(c)});
  const nm=el("input");nm.id="r_name";nm.maxLength=24;nm.placeholder="Section name (Patio, Bar, Upstairs)";nm.value=rg.name;nm.oninput=()=>rg.name=nm.value;
  const a=el("input");a.id="r_from";a.type="number";a.inputMode="numeric";a.min=1;a.max=999;a.placeholder="From (100)";a.value=rg.from;a.oninput=()=>rg.from=a.value;
  const b=el("input");b.id="r_to";b.type="number";b.inputMode="numeric";b.min=1;b.max=999;b.placeholder="To (120)";b.value=rg.to;b.oninput=()=>rg.to=b.value;
+ const sw0=el("div",null,"row");PAL.forEach(pc=>{const on=(rg.col||PAL[S.ranges.length%PAL.length])===pc;const b=btn("",()=>{rg.col=pc},on);b.style.cssText="min-width:40px;width:40px;padding:0;background:"+pc+";border:3px solid "+(on?"#fff":"transparent");b.setAttribute("aria-label","Color "+pc);sw0.append(b)});
  const go=btn("Add range",()=>{const f=+rg.from,t=+rg.to,n=rg.name.trim();
   if(!n)note="Give the section a name.";else if(!Number.isInteger(f)||!Number.isInteger(t)||f<1||t>999||f>t)note="Use whole numbers from 1 to 999, with From no bigger than To.";
   else if(S.ranges.length>=12)note="That is the most ranges (12).";else if(S.ranges.some(r=>f<=r.to&&t>=r.from))note="That overlaps another range.";
-  else{S.ranges.push({name:n.slice(0,24),from:f,to:t});S.ranges.sort((x,y)=>x.from-y.from);rg={name:"",from:"",to:""};note="Added "+n+".";saveSettings();return}draw()});
- v.append(nm,a,b,go)}
+  else{S.ranges.push({name:n.slice(0,24),from:f,to:t,color:rg.col||PAL[S.ranges.length%PAL.length]});S.ranges.sort((x,y)=>x.from-y.from);rg={name:"",from:"",to:"",col:""};note="Added "+n+".";saveSettings();return}draw()});
+ v.append(nm,a,b,el("p","Pick a color for this section","soft"),sw0,go)}
 function settingsView(v){
  v.append(el("h2","Restaurant name"));const name=el("input");name.id="s_name";name.maxLength=40;name.placeholder="Used in thank-you messages";name.value=S.restaurant;
  name.onchange=()=>{S.restaurant=name.value.trim();saveSettings();note="Saved.";draw()};v.append(name);
@@ -317,8 +325,9 @@ function card(r){const c=el("div",null,"card"),row=el("div",null,"row"),top=el("
   if(role==="manager"&&r.reason==="Unhappy guest"&&(r.status==="open"||r.status==="owned"))row.append(btn("Couldn't make it right",()=>{prior["m"+r.id]=r.status==="owned"?1:0;save(r.id,{status:"done",why:"still unhappy"})}));
   if(r.status!=="done")[["Already handled","handled"],["Not needed","not needed"]].forEach(([l,why])=>row.append(btn(l,()=>{prior[r.id]=r.status;save(r.id,{status:"cancelled",why})})))}
  c.append(row);return c}
-function groups(){const nums=tableNums(),used=new Set(),out=[];S.ranges.forEach(r=>{const l=nums.filter(n=>n>=r.from&&n<=r.to&&!used.has(n));l.forEach(n=>used.add(n));if(l.length)out.push([r.name,l])});const rest=nums.filter(n=>!used.has(n));if(rest.length)out.push([out.length?"Other":"",rest]);return out}
-function grid(title,cls,fn,mark){const box=el("div");box.append(el("h2",title));groups().forEach(([g,l])=>{if(g)box.append(el("p",g,"soft"));const row=el("div",null,"grid");l.forEach(n=>{const x=btn(n+(mark&&timers[n]?" ✓":""),()=>fn(n),mark&&timers[n]);x.setAttribute("aria-label","Table "+n+", "+title);row.append(x)});box.append(row)});return box}
+function tag(name,col){const p=el("p",name,"soft");if(col){p.style.cssText="border-left:6px solid "+col+";padding-left:10px;margin:14px 0 8px"}return p}
+function groups(){const nums=tableNums(),used=new Set(),out=[];S.ranges.forEach((r,ri)=>{const l=nums.filter(n=>n>=r.from&&n<=r.to&&!used.has(n));l.forEach(n=>used.add(n));if(l.length)out.push([r.name,l,colorOf(r,ri)])});const rest=nums.filter(n=>!used.has(n));if(rest.length)out.push([S.ranges.length?"Other":"",rest]);return out}
+function grid(title,cls,fn,mark){const box=el("div");box.append(el("h2",title));groups().forEach(([g,l,col])=>{if(g)box.append(tag(g,col));const row=el("div",null,"grid");l.forEach(n=>{const x=btn(n+(mark&&timers[n]?" ✓":""),()=>fn(n),mark&&timers[n]);x.setAttribute("aria-label","Table "+n+", "+title);row.append(x)});box.append(row)});return box}
 function draw(){const v=$("view");v.replaceChildren();drawNav();
  const sorted=[...rows].sort((a,b)=>b.level-a.level||Date.parse(a.created_at)-Date.parse(b.created_at));
  if(!role){v.append(el("p","Choose who is using this device."));return}
